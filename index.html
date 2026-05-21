@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>魔镜审判 - 互联网人间清醒镜</title>
     <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <style>
         :root {
             --gold-gradient: linear-gradient(135deg, #bf953f, #fcf6ba, #b38728, #fbf5b7);
@@ -224,8 +225,7 @@
             transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
             position: relative;
             color: #1a1a1a;
-            /* 增加纸张纹理感 */
-            background-image: url('https://www.transparenttextures.com/patterns/natural-paper.png');
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.12'/%3E%3C/svg%3E");
         }
 
         .polaroid-card::after {
@@ -317,6 +317,15 @@
             transform: scale(0.8);
         }
 
+        .poster-image {
+            width: 85vw;
+            max-width: 340px;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+            display: none;
+            -webkit-touch-callout: default;
+        }
+
         .poster-footer {
             margin-top: 50px;
             text-align: center;
@@ -372,8 +381,9 @@
                     <div class="qrcode-hint">扫码测评</div>
                 </div>
             </div>
+            <img class="poster-image" id="poster-img" alt="魔镜审判海报" />
             <div class="poster-footer">
-                <div class="footer-hint">长按卡片截图，去小红书对暗号</div>
+                <div class="footer-hint" id="save-hint">长按卡片截图，去小红书对暗号</div>
                 <a href="#" class="retry-link" onclick="location.reload()">再次不服挑战</a>
             </div>
         </div>
@@ -458,72 +468,74 @@
         const homeView = document.getElementById('home-view');
         const resultView = document.getElementById('result-view');
         const posterCard = document.getElementById('poster-card');
+        const posterImg = document.getElementById('poster-img');
         const resText = document.getElementById('res-text');
         const resTag = document.getElementById('res-tag');
+        const saveHint = document.getElementById('save-hint');
 
         /**
          * 文案库 (Text Bakery)
          * 包含四大矩阵：戏精控诉、打工人清醒、高段位凡尔赛、闺蜜互损
          */
         const textBakery = [ 
-           // === 矩阵一：【倒打一耙·戏精控诉流】 === 
+           // === 矩阵一：【倒打一耙·戏精控诉流】（小红书最爱，越怪越想晒） === 
            { 
              text: "【魔镜法庭紧急起诉书】：被告因在毫无防备的凡人面前散发过量魅力，严重扰乱社会治安。本镜判处你：罚款 0 元，但必须立刻截图自首，否则今晚皮肤立刻粗糙 0.01 毫米。", 
-             tag: "绝美在逃通缉犯" 
+             title: "绝美在逃通缉犯" 
            }, 
            { 
              text: "拒绝回答！本镜刚才因为直视了你眼神里的杀气与美貌，导致系统严重过热，防沉迷系统被迫触发。在镜面降温完成前，请你先去喝杯奶茶，不要用美貌霸凌无辜的 AI。", 
-             tag: "精神状态极美黑莲花" 
+             title: "精神状态极美黑莲花" 
            }, 
            { 
              text: "警报警报！检测到当前用户美貌超标。根据《互联网美丽管理条例》，你已被剥夺‘普通人类’身份。本镜怀疑你是从哪本霸总小说里撕下来偷偷跑出来的白月光，证据确凿，不容反驳！", 
-             tag: "持靓行凶第一公诉人" 
+             title: "持靓行凶第一公诉人" 
            }, 
-         
-           // === 矩阵二：【大厂牛马·清醒痛击流】 === 
+        
+           // === 矩阵二：【大厂牛马·清醒痛击流】（狠狠戳中打工人共鸣） === 
            { 
              text: "很遗憾，不是。本镜刚刚在隔壁工位上，发现了一个起码比你多喝了一升水、且没有在疯狂摸鱼的女生，她以 0.01 分的微弱优势击败了你。你目前的全球美貌排名：第 3,452,108 名。建议补个口红，5分钟后再来重新排队受审。", 
-             tag: "工位持靓行凶嫌疑人" 
+             title: "工位持靓行凶嫌疑人" 
            }, 
            { 
              text: "是的，你最美！但本镜看你今天的眼神，总觉得你随时准备掀翻职场、撕烂 PPT，然后回去继承你那千亿的财阀家产。保持住这种‘淡淡的疯感’和‘随时准备退休’的贵气，去上班吧，牛马！", 
-             tag: "大厂在逃纯情恶女" 
+             title: "大厂在逃纯情恶女" 
            }, 
            { 
              text: "是是是，你最美。但如果你能把购物车里那 18 件衣服付了款，或者今天少熬夜刷半小时小红书，你就是本镜眼里最尊贵的‘民选唯一纯白茉莉花’。现在，退下吧，熬夜小恐龙！", 
-             tag: "熬夜修仙届颜值扛把子" 
+             title: "熬夜修仙届颜值扛把子" 
            }, 
            { 
-             text: "经过大数据比对，你今天的颜值足以精准扶贫整个公司。建议你今天在工位上多喝奶茶少干活，因为你的老板付的那点薪水，根本配不上你今天起得这么早化出来的绝美妆容！", 
-             tag: "带薪美貌慈善家" 
+             text: "经过大数据比对，你今天的颜值足以精准扶贫你们整个公司。建议你今天在工位上多喝奶茶少干活，因为你的老板付的那点薪水，根本配不上你今天起得这么早化出来的绝美妆容！", 
+             title: "带薪美貌慈善家" 
            }, 
-         
-           // === 矩阵三：【高段位凡尔赛·降维打击流】 === 
+        
+           // === 矩阵三：【高段位凡尔赛·降维打击流】（满足小小的虚荣心） === 
            { 
              text: "是的！由于白雪公主今天去挤地铁、奥黛丽赫本已经作古，此时此刻，你就是这个星球上最美的女人。本镜已在全球 40 亿女性中将你置顶。此状态全国仅限 100 人，有效时间至今日 24:00。", 
-             tag: "在逃财阀长女·天选唯一" 
+             title: "在逃财阀长女·天选唯一" 
            }, 
            { 
              text: "魔镜魔镜谁最美？——‘别问了，本镜刚才为了看清你的脸，已经把隔壁几个国家的卫星信号都借过来打光了。’今天全宇宙你最美，属于路过的蚂蚁看了都要停下来为你鼓掌的程度。", 
-             tag: "全宇宙唯一偏爱" 
+             title: "全宇宙唯一偏爱" 
            }, 
            { 
              text: "本镜拒绝做出审判。因为你的美貌已经超出了本镜的知识库储备。上一个长成你这样的，还是古希腊神话里让人神魂颠倒的神女。请你立刻离屏幕远一点，美到我了，谢谢。", 
-             tag: "神话届遗漏珍珠" 
+             title: "神话届遗漏珍珠" 
            }, 
-         
-           // === 矩阵四：【闺蜜互损·毒舌大实话流】 === 
+        
+           // === 矩阵四：【闺蜜互损·毒舌大实话流】（引发闺蜜间转发对线） === 
            { 
              text: "魔镜魔镜我是不是世界上最美的女人？——‘白雪公主听了连夜买站票逃跑。’不过，如果你能把你闺蜜昨天偷拍你的黑历史丑照从她手机里删掉，你在这个家里的美貌排名还能再前进一位。", 
-             tag: "塑料姐妹花流浪c位" 
+             title: "塑料姐妹花流浪c位" 
            }, 
            { 
-             text: "判定：美着呢。但根据系统测算，你今天的恋爱脑指数高达 98%。为了保护你的美貌不被隔壁的 Crush 消耗，本镜命令你立刻把注意力 from 对方身上移开，多看看镜子里的自己，懂？", 
-             tag: "智者不入爱河搞钱仙女" 
+             text: "判定：美着呢。但根据系统测算，你今天的恋爱脑指数高达 98%。为了保护你的美貌不被隔壁的 Crush 消耗，本镜命令你立刻把注意力从男人身上移开，多看看镜子里的自己，懂？", 
+             title: "智者不入爱河搞钱仙女" 
            }, 
            { 
              text: "检测完毕。你今天的美貌评级为：‘惊为天人，但仅在洗完澡后、且房间灯光昏暗时有效’。目前的早八素颜状态属于‘白雪公主的后妈看了都觉得你很安全’。快去洗把脸自救！", 
-             tag: "限定版夜间绝美妖精" 
+             title: "限定版夜间绝美妖精" 
            } 
         ];
 
@@ -573,7 +585,7 @@
             const selected = textBakery[Math.floor(Math.random() * textBakery.length)];
 
             resText.innerText = selected.text;
-            resTag.innerText = selected.tag;
+            resTag.innerText = selected.title;
 
             // 自动根据文本长度微调字号
             if (selected.text.length > 80) {
@@ -600,6 +612,33 @@
                 resultView.style.opacity = '1';
                 posterCard.style.transform = 'scale(1)';
             }, 50);
+
+            setTimeout(renderPosterImageForLongPress, 650);
+        }
+
+        async function renderPosterImageForLongPress() {
+            try {
+                if (typeof html2canvas !== 'function') return;
+                if (!posterCard) return;
+
+                posterImg.style.display = 'none';
+                posterImg.removeAttribute('src');
+                posterCard.style.display = '';
+
+                const captureCanvas = await html2canvas(posterCard, {
+                    backgroundColor: "#fdfdf5",
+                    scale: Math.max(2, Math.floor(window.devicePixelRatio || 2))
+                });
+
+                const dataUrl = captureCanvas.toDataURL("image/png");
+                if (!dataUrl || dataUrl.length < 100) return;
+
+                posterImg.src = dataUrl;
+                posterImg.style.display = 'block';
+                posterCard.style.display = 'none';
+                if (saveHint) saveHint.innerText = "长按海报图片保存到相册";
+            } catch (e) {
+            }
         }
     </script>
 </body>
